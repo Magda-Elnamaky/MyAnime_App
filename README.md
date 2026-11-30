@@ -32,80 +32,99 @@ flutter build apk
 ```
 
 APK output (after building locally):
+
 `build/app/outputs/flutter-apk/app-release.apk`
 
-## A6 – Release build / INTERNET permission
+## A6 – Release Build / INTERNET Permission
 
 The original starter's `android/app/src/main/AndroidManifest.xml` did not declare the `INTERNET` permission. The permission existed only in `android/app/src/debug/AndroidManifest.xml`.
 
 Android merges the debug manifest into a debug build, so the debug app had internet access and Kitsu requests worked. The release build does not include the debug-only manifest, so it could not access the network. The permission was added to the main manifest so both debug and release builds can access the API.
 
-**Build verification:** this project was prepared in the source environment, but a Flutter SDK and Android build toolchain were not available there, so the release APK could not be built or run here. Run `flutter build apk` on a machine with Flutter and Android SDK installed, then install and verify the APK with internet enabled.
+**Build verification:** Run `flutter build apk` on a machine with Flutter and Android SDK installed, then install and verify the APK with internet enabled. Confirm that anime data loads correctly in the release version.
 
-## Kitsu request testing (Golden Rule)
+## Kitsu Request Testing (Golden Rule)
 
-Before changing the app code, use VS Code's REST Client extension to send the requests in `kitsu.http` and inspect each response. Important checks:
+Before changing the app code, use VS Code's REST Client extension to send the requests in `kitsu.http` and inspect each response.
+
+Important checks:
 
 - Request 10.1: upcoming anime can return `averageRating: null` and missing/null poster images.
 - `page[limit]=25`: expect HTTP 400 and `Limit exceeds maximum page size of 20.`
 - `Accept: application/json`: expect HTTP 406.
 - `filter[id]=1,5,11`: returns the favourite anime in one request.
 
-The execution environment used to prepare this project had no DNS/network access to `kitsu.app`, so the API requests could not be executed here. Please send them with REST Client before final verification; do not assume the live response was checked.
+The execution environment used to prepare this project had no DNS/network access to `kitsu.app`, so the API requests could not be executed there. Please send them with REST Client before final verification.
 
 ## Screenshots
 
-Add a screenshot of each screen before submission:
+### Login
 
-- `screenshots/login.png`
-- `screens/home.png`
-- `screens/favourites.png`
-- `screens/upcoming_fallbacks.png`
-- `screens/search_no_results.png`
+![Login Screen](screenshots/login.png)
 
-Create a `screenshots` folder and save your actual emulator/device screenshots there.
+### Home
+
+![Home Screen](screenshots/home.png)
+
+### Favourites
+
+![Favourites Screen](screenshots/favourites.png)
+
+
+### Search – No Results
+
+![Search ](screenshots/search.png)
 
 ## Part C – Go vs Push
 
-### 1. Test 1 (`context.go`): why did Home update? What did the console show?
+### 1. Test 1 (`context.go`): Why did Home update? What did the console show?
 
 `context.go("/fav")` replaces the current route, so Home is removed from the navigation stack.
-When we return with `context.go("/home")`, GoRouter creates a new Home page.
-The console prints `Home: initState` again, and the new Home reads the current favourite IDs from storage.
 
-### 2. Test 2 (`context.push` / `pop`): why is the Home heart still filled? What did the console show?
+When we return with `context.go("/home")`, GoRouter creates a new Home page. The console prints `Home: initState` again, and the new Home page reads the current favourite IDs from storage.
+
+### 2. Test 2 (`context.push` / `pop`): Why is the Home heart still filled? What did the console show?
 
 `context.push("/fav")` puts Favourites above the existing Home page; Home stays mounted underneath.
+
 Removing the favourite updates persistent storage and the Favourites screen, but the old Home State does not automatically reload its local favourite set.
+
 Returning with `pop()` reveals that old Home instance, so `Home: initState` is not printed a second time.
 
 ### 3. Which screen is correct, and which is stale?
 
-Favourites is correct because it loaded the current IDs and removed the anime from its own displayed list.
+Favourites is correct because it loaded the current IDs and removed the anime from its displayed list.
+
 Home is showing an old local copy of the favourite IDs, so its filled heart is stale.
 
 ### 4. How can Test 2 be fixed with what we know? What is hard/ugly?
 
 A simple fix is to make Favourites return a result with `Navigator.pop`, then await the result from `push` and reload favourites in Home.
+
 Another option is to pass a callback to Favourites and call it after a change, or reload when Home becomes active.
+
 These approaches require manually connecting the screens and remembering to refresh after every relevant change.
 
 ### 5. Would this scale to 10 screens?
 
-Not very well: every screen would need callbacks, return values, or its own reload logic.
-The more screens share favourites, the more connections and duplicated refresh code we must maintain.
-A shared state-management solution is designed to keep one source of truth and notify all screens consistently.
+Not very well. Every screen would need callbacks, return values, or its own reload logic.
 
-## Screen recording checklist (1–2 minutes)
+As more screens share favourites, the number of connections and duplicated refresh code increases.
 
-Record a short video showing:
+A shared state-management solution is designed to maintain one source of truth and notify all screens consistently.
 
-1. Turn off internet, open Home, show the clear error and Retry.
-2. Turn internet back on and load Upcoming; show rating/image fallbacks without a crash.
-3. Search for a phrase with no matches and show `No results for "..."`.
-4. Sign in as account A and favourite an anime; log out, sign in as account B and show its separate favourites.
+## Screen Recording
 
-## Code structure
+[Watch the MyAnime Demo](https://drive.google.com/file/d/1juVcnhR0E78OvvekimPlCwmZLra_Ojqd/view?usp=drive_link)
+
+The demo covers:
+
+1. Turning off the internet, opening Home, and showing the error and Retry option.
+2. Turning the internet back on and loading Upcoming anime to demonstrate rating and image fallbacks.
+3. Searching for a phrase with no matches and showing the no-results message.
+4. Signing in as account A and favouriting an anime, then signing in as account B to demonstrate separate favourites.
+
+## Code Structure
 
 - `api_client.dart` – shared Dio client and BaseOptions.
 - `anime.dart` – null-safe model.

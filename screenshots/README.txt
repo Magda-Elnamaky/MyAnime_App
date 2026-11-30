@@ -1,1 +1,0 @@
-Save your actual app screenshots in this folder: login.png, home.png, favourites.png, upcoming_fallbacks.png, search_no_results.png.\n
